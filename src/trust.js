@@ -25,8 +25,9 @@ export function getTrustScore(report, now = Date.now()) {
   return ((confirms + 1) / (confirms + disputes + 2)) * fresh;
 }
 
-export function getConfidenceLabel(score) {
-  if (score > 0.6) return "High";
+export function getConfidenceLabel(score, confirms = 0) {
+  const count = Math.max(0, Number(confirms) || 0);
+  if (score > 0.6 && count >= 3) return "High";
   if (score >= 0.3) return "Medium";
   return "Low";
 }
@@ -75,7 +76,7 @@ export function rankBestOptions(reports, now = Date.now()) {
     }
 
     const confirms = Math.max(0, Number(bestReport?.confirms) || 0);
-    const confidence = getConfidenceLabel(bestScore);
+    const confidence = getConfidenceLabel(bestScore, confirms);
     const riderWord = confirms === 1 ? "rider" : "riders";
     const waitPart =
       latestWaitMinutes !== null ? ` wait ~${latestWaitMinutes} min` : "";

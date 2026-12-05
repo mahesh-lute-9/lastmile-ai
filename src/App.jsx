@@ -4,6 +4,7 @@ import {
   addDoc,
   collection,
   doc,
+  getDocs,
   increment,
   onSnapshot,
   query,
@@ -222,7 +223,7 @@ function App() {
       const parsed = await parseReport(trimmed);
       setPreview(parsed);
 
-      await addDoc(collection(db, "reports"), {
+      const docRef = await addDoc(collection(db, "reports"), {
         station,
         text: trimmed,
         parsed,
@@ -231,6 +232,12 @@ function App() {
         createdAt: serverTimestamp(),
       });
 
+      setVotedIds((prev) => {
+        const next = new Set(prev);
+        next.add(docRef.id);
+        saveVotedIds(next);
+        return next;
+      });
       setReportText("");
     } catch (err) {
       setError(err?.message || "Failed to submit report.");
@@ -250,10 +257,12 @@ function App() {
         [field]: increment(1),
       });
 
-      const next = new Set(votedIds);
-      next.add(id);
-      setVotedIds(next);
-      saveVotedIds(next);
+      setVotedIds((prev) => {
+        const next = new Set(prev);
+        next.add(id);
+        saveVotedIds(next);
+        return next;
+      });
     } catch (err) {
       setError(err?.message || "Failed to record vote.");
     } finally {
@@ -267,9 +276,19 @@ function App() {
     setError("");
 
     try {
-      const batch = writeBatch(db);
-      const baseNow = Date.now();
+      const demoQuery = query(
+        collection(db, "reports"),
+        where("station", "==", station),
+        where("demo", "==", true)
+      );
+      const existingDemo = await getDocs(demoQuery);
 
+      const batch = writeBatch(db);
+      for (const docSnap of existingDemo.docs) {
+        batch.delete(docSnap.ref);
+      }
+
+      const baseNow = Date.now();
       for (const item of DEMO_REPORTS) {
         const ref = doc(collection(db, "reports"));
         batch.set(ref, {
@@ -278,6 +297,7 @@ function App() {
           parsed: item.parsed,
           confirms: item.confirms,
           disputes: item.disputes,
+          demo: true,
           createdAt: Timestamp.fromMillis(baseNow - item.ageMinutes * 60000),
         });
       }
@@ -436,7 +456,7 @@ function App() {
           <div className="feed-list">
             {sortedReports.map((report) => {
               const score = getTrustScore(report, now);
-              const confidence = getConfidenceLabel(score);
+              const confidence = getConfidenceLabel(score, report.confirms);
               const hasVoted = votedIds.has(report.id);
               const isVoting = votingId === report.id;
               const parsed = report.parsed || {};
