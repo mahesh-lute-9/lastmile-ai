@@ -66,20 +66,14 @@ export function rankBestOptions(reports, now = Date.now()) {
       }
     }
 
-    let latestWaitMinutes = null;
-    for (const item of items) {
-      const wait = item?.parsed?.waitMinutes;
-      if (typeof wait === "number" && Number.isFinite(wait)) {
-        latestWaitMinutes = wait;
-        break;
-      }
-    }
+    const rawWait = bestReport?.parsed?.waitMinutes;
+    const waitMinutes =
+      typeof rawWait === "number" && Number.isFinite(rawWait) ? rawWait : null;
 
     const confirms = Math.max(0, Number(bestReport?.confirms) || 0);
     const confidence = getConfidenceLabel(bestScore, confirms);
     const riderWord = confirms === 1 ? "rider" : "riders";
-    const waitPart =
-      latestWaitMinutes !== null ? ` wait ~${latestWaitMinutes} min` : "";
+    const waitPart = waitMinutes !== null ? ` wait ~${waitMinutes} min` : "";
     const summary = `${confirms} ${riderWord} confirmed ${mode}${waitPart} (${confidence} confidence)`;
 
     ranked.push({
@@ -87,7 +81,7 @@ export function rankBestOptions(reports, now = Date.now()) {
       score: bestScore,
       confidence,
       confirms,
-      waitMinutes: latestWaitMinutes,
+      waitMinutes,
       summary,
     });
   }
